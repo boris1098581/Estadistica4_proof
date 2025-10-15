@@ -1,0 +1,273 @@
+---
+title: "Basic Example"
+author: "Boris Miranda"
+date: "2025-14-01"
+output: 
+  github_document: default
+  html_document: default
+knit: (function(inputFile, encoding) {
+  rmarkdown::render(inputFile, encoding = encoding, output_format = "all") })
+editor_options: 
+  markdown: 
+    wrap: 72
+---
+
+# Librerias
+```{r librerias}
+library(ggplot2)
+library(dplyr)
+```
+
+# Letura de datos
+
+```{r}
+data_path <- file.path("D://Estadistica4_proof")
+data_file <- file.path(data_path, "vgsales.csv")
+data.vg.raw <- read.csv(data_file,
+                 stringsAsFactors = F,na.strings = ".",header = T,sep=";")
+head(data.vg.raw)
+str(data.vg.raw)
+```
+
+```{r}
+summary(data.vg.raw)
+```
+
+# Limpieza de datos
+
+
+```{r}
+data.vg <- data.vg.raw 
+data.vg$Platform <- factor(data.vg$Platform)
+data.vg$Year <- as.numeric(data.vg$Year)
+summary(data.vg)
+```
+```{r}
+str(data.vg.raw)
+unique(data.vg.raw$Year)
+head(filter(data.vg.raw, Year=="N/A"))
+
+```
+
+
+```{r}
+unique(data.vg$Platform)
+filter(data.vg, Name=="FIFA 15")
+hist(data.vg$NA_Sales )
+```
+
+Calculemos la proporcion de los datos missings Esto nos ayudará a decidir la estrategia (borrar vs. llenar)
+
+```{r}
+# Contar NA por columna
+na_por_columna <- colSums(is.na(data.vg))
+print("NA por columna:")
+print(na_por_columna)
+
+# Porcentaje de NA por columna
+porcentaje_na <- colMeans(is.na(data.vg)) * 100
+print("Porcentaje de NA por columna:")
+print(round(porcentaje_na, 2))
+
+```
+
+
+```{r}
+length(unique(data.vg$Publisher))
+filter(data.vg, Publisher==" ")
+
+```
+
+A año le faltan 271 valores (aprox 1,63%). Dado que este porcentajee es muy pequeño, la estrategia más segura y sencilla es eliminar estas filas. Intentar 'adivinar' (imputar) el año o la editorial podría generar interferencias y llevar a conclusiones incorrectas. Queremos que nuestro análisis se base en datos completos y precisos. Usaremos .dropna() para eliminar las filas que contienen valores NaN en las columnas especificadas.
+
+Este reporte lo veré en GITHUB
+
+
+```{r}
+# DataFrame de ejemplo con missing values
+
+print("DataFrame original:")
+print(head(data.vg))
+cat("Filas originales:", nrow(data.vg), "\n\n")
+
+# Método 1: na.omit() - Elimina filas con cualquier NA
+df_sin_na <- na.omit(data.vg)
+print("Con na.omit():")
+print(head(df_sin_na))
+cat("Filas después de na.omit():", nrow(df_sin_na), "\n\n")
+
+# Método 2: complete.cases() - Más control
+df_completo <- data.vg[complete.cases(data.vg), ]
+print("Con complete.cases():")
+print(head(df_completo))
+cat("Filas después de complete.cases():", nrow(df_completo), "\n")
+
+```
+
+```{r}
+data.vg  <- data.vg[complete.cases(data.vg), ]
+dim(data.vg)
+```
+
+
+# Tendencia Central
+
+```{r}
+summary(data.vg$Global_Sales)
+hist(data.vg$Global_Sales)
+```
+```{r}
+hist(filter(data.vg,Global_Sales < 5)$Global_Sales)
+```
+```{r}
+set.seed(13)
+N <- dim(data.vg)[1]
+indices_muestra <- sample(1:N,200,replace = TRUE)
+data.muestra<-data.vg[indices_muestra, ]
+summary(data.muestra$Global_Sales)
+```
+```{r}
+summary(data.vg$Global_Sales)
+
+```
+```{r}
+dim(filter(data.vg, Global_Sales<2))
+dim(data.vg)
+
+
+dim( filter(data.vg, Global_Sales<2) )[1]  /  dim(data.vg)[1]
+```
+```{r}
+data.vg.pobint <- filter(data.vg, Global_Sales<2)
+summary(data.vg.pobint$Global_Sales)
+```
+```{r}
+set.seed(10)
+N <- dim(data.vg.pobint)[1]
+indices_muestra <- sample(1:N,200,replace = TRUE)
+data.muestra<-data.vg.pobint[indices_muestra, ]
+summary(data.muestra$Global_Sales)
+```
+
+
+
+Graficos
+
+```{r}
+
+df1 <- data.vg.pobint
+
+# Histograma agrupado por categoría
+ggplot(df1 , aes(x = Global_Sales) ) + 
+  geom_histogram(alpha = 0.4, bins = 20) + 
+  labs(title = "Histograma de Ventas Globales de la poblacion de interes",
+       x = "Ventas globales",
+       y = "Frecuencia") +
+  theme_minimal()
+```
+```{r}
+
+df2 <- data.muestra
+
+# Histograma agrupado por categoría
+ggplot(df2 , aes(x = Global_Sales) ) + 
+  geom_histogram(alpha = 0.4, bins = 20) + 
+  labs(title = "Histograma de Ventas Globales de la muestra",
+       x = "Ventas globales",
+       y = "Frecuencia") +
+  theme_minimal()
+```
+
+
+
+
+Población:
+
+```{r}
+summary(df1)
+```
+Muestreo:
+
+```{r}
+set.seed(123)
+indices_muestra <- sample(1:5,2,replace = FALSE)
+df2[indices_muestra,]
+
+```
+
+
+
+
+```{r}
+
+# 1. Calcular la suma total de las ventas globales
+total_ventas <- sum(df1$Global_Sales)
+
+# 2. Calcular la frecuencia relativa (o proporción)
+#    Dividiendo cada valor por la suma total
+df1$Frecuencia_Relativa <- df1$Global_Sales / total_ventas
+
+# O, en una sola línea:
+# df1$Frecuencia_Relativa <- df1$Global_Sales / sum(df1$Global_Sales)
+
+# 3. Mostrar las últimas filas del data frame para verificar la nueva columna
+tail(df1)
+```
+
+```{r}
+
+# 1. Calcular la suma total de las ventas globales
+total_ventas <- sum(df2$Global_Sales)
+
+# 2. Calcular la frecuencia relativa (o proporción)
+#    Dividiendo cada valor por la suma total
+df2$Frecuencia_Relativa <- df2$Global_Sales / total_ventas
+
+# O, en una sola línea:
+# df1$Frecuencia_Relativa <- df1$Global_Sales / sum(df1$Global_Sales)
+
+# 3. Mostrar las últimas filas del data frame para verificar la nueva columna
+tail(df2)
+```
+
+
+
+
+```{r}
+
+
+# 1. Crear la columna de origen para cada data frame
+df1_prep <- df1 %>%
+  select(Frecuencia_Relativa) %>%
+  mutate(Source = "DF1")
+
+df2_prep <- df2 %>%
+  select(Frecuencia_Relativa) %>%
+  mutate(Source = "DF2")
+
+# 2. Combinar los data frames en uno solo ('long format')
+data_combined <- bind_rows(df1_prep, df2_prep)
+
+
+# Crear el histograma superpuesto
+ggplot(data_combined, aes(x = Frecuencia_Relativa, fill = Source)) +
+  geom_histogram(
+    aes(y = after_stat(density)), # Usa densidad para una comparación justa
+    bins = 30,                     # Número de 'bins' (barras)
+    alpha = 0.6,                   # Transparencia para ver la superposición
+    position = "identity",         # Permite la superposición
+    color = "black"                # Contorno de las barras
+  ) +
+  labs(
+    title = "Distribución de la Frecuencia Relativa (DF1 vs DF2)",
+    x = "Frecuencia Relativa (Proporción de Ventas)",
+    y = "Densidad",
+    fill = "Data Frame"
+  ) +
+  theme_minimal() + # Un tema limpio para la visualización
+  scale_fill_manual(values = c("DF1" = "blue", "DF2" = "red")) # Colores personalizados
+
+
+```
+
+
